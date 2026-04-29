@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ASMR Calculator App</title>
+  <style>
+    * {
+      user-select: none;
+    }
+
+    body {
+      background: linear-gradient(145deg, #1e2a3a 0%, #0f1724 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: 'Segoe UI', 'Fira Code', 'Courier New', monospace;
+      margin: 0;
+      padding: 20px;
+    }
+
+    /* calculator body – subtle shadow for ASMR calming effect */
+    .calculator {
+      background: #101218;
+      border-radius: 42px;
+      box-shadow: 20px 20px 35px rgba(0, 0, 0, 0.5), -8px -8px 15px rgba(255, 255, 255, 0.05);
+      padding: 24px 20px 30px 20px;
+      width: 320px;
+      backdrop-filter: blur(0px);
+      transition: all 0.1s ease;
+    }
+
+    /* display screen */
+    .display {
+      background: #1a1d2b;
+      border-radius: 28px;
+      padding: 20px 18px;
+      margin-bottom: 28px;
+      box-shadow: inset 5px 5px 12px rgba(0, 0, 0, 0.5), inset -2px -2px 5px rgba(255, 255, 255, 0.05);
+      text-align: right;
+      word-wrap: break-word;
+      word-break: break-all;
+    }
+
+    .previous-operand {
+      font-size: 1.1rem;
+      color: #9ca3b8;
+      min-height: 28px;
+      letter-spacing: 0.5px;
+    }
+
+    .current-operand {
+      font-size: 2.8rem;
+      font-weight: 500;
+      color: #eef4ff;
+      line-height: 1.2;
+      margin-top: 6px;
+    }
+
+    /* button grid */
+    .buttons {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    button {
+      background: #202433;
+      border: none;
+      font-size: 1.5rem;
+      font-weight: 500;
+      padding: 18px 0;
+      border-radius: 28px;
+      color: #eef4ff;
+      font-family: monospace;
+      cursor: pointer;
+      box-shadow: 4px 4px 8px rgba(0, 0, 0, 0.4), -1px -1px 2px rgba(255, 255, 255, 0.05);
+      transition: all 0.05s linear;
+      letter-spacing: 1px;
+    }
+
+    /* active press effect – mimics keyboard click in ASMR style */
+    button:active {
+      transform: scale(0.96);
+      box-shadow: inset 3px 3px 6px rgba(0, 0, 0, 0.5);
+      background: #2c3145;
+    }
+
+    /* special button colors */
+    .operator {
+      background: #2e3b4e;
+      color: #c0e0ff;
+      font-size: 1.7rem;
+    }
+
+    .equals {
+      background: #3b5c8c;
+      color: white;
+      box-shadow: 0 0 6px #3b5c8c66;
+    }
+
+    .clear {
+      background: #3a2a3a;
+      color: #ffb7c5;
+    }
+
+    .delete {
+      background: #2f2a3a;
+      color: #f2cd9f;
+    }
+
+    /* extra subtle glow for focus (optional) */
+    button:focus-visible {
+      outline: 2px solid #8aadff;
+    }
+  </style>
+</head>
+<body>
+<div class="calculator">
+  <div class="display">
+    <div class="previous-operand" id="previousDisplay"></div>
+    <div class="current-operand" id="currentDisplay">0</div>
+  </div>
+  <div class="buttons">
+    <button class="clear" data-action="clear">AC</button>
+    <button class="delete" data-action="delete">⌫</button>
+    <button class="operator" data-op="%">%</button>
+    <button class="operator" data-op="/">÷</button>
+
+    <button data-number="7">7</button>
+    <button data-number="8">8</button>
+    <button data-number="9">9</button>
+    <button class="operator" data-op="*">×</button>
+
+    <button data-number="4">4</button>
+    <button data-number="5">5</button>
+    <button data-number="6">6</button>
+    <button class="operator" data-op="-">-</button>
+
+    <button data-number="1">1</button>
+    <button data-number="2">2</button>
+    <button data-number="3">3</button>
+    <button class="operator" data-op="+">+</button>
+
+    <button data-number="0" style="grid-column: span 2;">0</button>
+    <button data-number=".">.</button>
+    <button class="equals" data-action="equals">=</button>
+  </div>
+</div>
+
+<script>
+  // ---- Calculator logic ----
+  let currentOperand = '0';
+  let previousOperand = '';
+  let operation = undefined;
+
+  const previousDisplay = document.getElementById('previousDisplay');
+  const currentDisplay = document.getElementById('currentDisplay');
+
+  function updateDisplay() {
+    // format current to avoid too many decimals
+    let displayCurrent = currentOperand;
+    if (displayCurrent === undefined) displayCurrent = '0';
+    if (displayCurrent.length > 16) {
+      displayCurrent = parseFloat(displayCurrent).toExponential(10);
+    }
+    currentDisplay.innerText = displayCurrent;
+
+    if (operation != null) {
+      previousDisplay.innerText = `${previousOperand} ${getSymbol(operation)}`;
+    } else {
+      previousDisplay.innerText = '';
+    }
+  }
+
+  function getSymbol(op) {
+    if (op === '+') return '+';
+    if (op === '-') return '-';
+    if (op === '*') return '×';
+    if (op === '/') return '÷';
+    if (op === '%') return '%';
+    return '';
+  }
+
+  function appendNumber(number) {
+    if (number === '.' && currentOperand.includes('.')) return;
+    if (currentOperand === '0' && number !== '.') {
+      currentOperand = number;
+    } else {
+      currentOperand = currentOperand.toString() + number;
+    }
+  }
+
+  function chooseOperation(op) {
+    if (currentOperand === '') return;
+    if (previousOperand !== '') {
+      compute();
+    }
+    operation = op;
+    previousOperand = currentOperand;
+    currentOperand = '';
+  }
+
+  function compute() {
+    let computation;
+    const prev = parseFloat(previousOperand);
+    const current = parseFloat(currentOperand);
+    if (isNaN(prev) || isNaN(current)) return;
+
+    switch (operation) {
+      case '+':
+        computation = prev + current;
+        break;
+      case '-':
+        computation = prev - current;
+        break;
+      case '*':
+        computation = prev * current;
+        break;
+      case '/':
+        if (current === 0) {
+          alert("Can't divide by zero");
+          clearAll();
+          return;
+        }
+        computation = prev / current;
+        break;
+      case '%':
+        computation = prev % current;
+        break;
+      default:
+        return;
+    }
+    currentOperand = computation.toString();
+    operation = undefined;
+    previousOperand = '';
+  }
+
+  function clearAll() {
+    currentOperand = '0';
+    previousOperand = '';
+    operation = undefined;
+  }
+
+  function deleteLast() {
+    if (currentOperand.length === 1 || (currentOperand === '0')) {
+      currentOperand = '0';
+    } else {
+      currentOperand = currentOperand.slice(0, -1);
+    }
+  }
+
+  function handleEquals() {
+    if (operation === undefined || previousOperand === '') return;
+    compute();
+    updateDisplay();
+  }
+
+  // ---- Event binding (clean & responsive) ----
+  const buttons = document.querySelectorAll('button');
+  buttons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      // small haptic/ASMR style: just visual + logic
+      if (btn.dataset.number !== undefined) {
+        appendNumber(btn.dataset.number);
+        updateDisplay();
+      }
+      else if (btn.dataset.op !== undefined) {
+        chooseOperation(btn.dataset.op);
+        updateDisplay();
+      }
+      else if (btn.dataset.action === 'clear') {
+        clearAll();
+        updateDisplay();
+      }
+      else if (btn.dataset.action === 'delete') {
+        deleteLast();
+        updateDisplay();
+      }
+      else if (btn.dataset.action === 'equals') {
+        handleEquals();
+        updateDisplay();
+      }
+    });
+  });
+
+  // optional: keyboard support for ASMR typing feel
+  window.addEventListener('keydown', (e) => {
+    const key = e.key;
+    if (!isNaN(key) || key === '.') {
+      appendNumber(key);
+      updateDisplay();
+    } else if (key === '+' || key === '-' || key === '*' || key === '/') {
+      let op = key;
+      if (op === '*') op = '*';
+      if (op === '/') op = '/';
+      chooseOperation(op);
+      updateDisplay();
+    } else if (key === '%') {
+      chooseOperation('%');
+      updateDisplay();
+    } else if (key === 'Enter' || key === '=') {
+      e.preventDefault();
+      handleEquals();
+      updateDisplay();
+    } else if (key === 'Backspace') {
+      deleteLast();
+      updateDisplay();
+    } else if (key === 'Escape' || key === 'Delete') {
+      clearAll();
+      updateDisplay();
+    }
+  });
+</script>
+</body>
+</html>
